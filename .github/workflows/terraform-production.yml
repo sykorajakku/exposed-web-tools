@@ -107,7 +107,6 @@ jobs:
             -backend-config="key=production.tfstate" \
             -backend-config="use_azuread_auth=true" \
             -backend-config="use_oidc=true" \
-            -backend-config="client_id=$ARM_CLIENT_ID" \
             -backend-config="tenant_id=$ARM_TENANT_ID" \
             -backend-config="subscription_id=$TF_STATE_SUBSCRIPTION_ID"
 
@@ -183,7 +182,6 @@ jobs:
             -backend-config="key=production.tfstate" \
             -backend-config="use_azuread_auth=true" \
             -backend-config="use_oidc=true" \
-            -backend-config="client_id=$ARM_CLIENT_ID" \
             -backend-config="tenant_id=$ARM_TENANT_ID" \
             -backend-config="subscription_id=$TF_STATE_SUBSCRIPTION_ID"
 
