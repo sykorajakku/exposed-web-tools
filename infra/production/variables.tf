@@ -11,5 +11,5 @@ variable "web_app_name" {
 variable "location" {
   description = "Azure region for the App Service resources."
   type        = string
-  default     = "West Europe"
+  default     = "Austria East"
 }
