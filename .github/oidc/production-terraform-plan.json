@@ -1,0 +1,9 @@
+{
+  "name": "github-production-terraform-plan",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "subject": "repo:sykorajakku@24711447/exposed-web-tools@1509709071:environment:production-terraform-plan",
+  "description": "GitHub Actions Terraform plan for production",
+  "audiences": [
+    "api://AzureADTokenExchange"
+  ]
+}
