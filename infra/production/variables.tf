@@ -13,3 +13,13 @@ variable "location" {
   type        = string
   default     = "Austria East"
 }
+
+variable "key_vault_name" {
+  description = "Globally unique Azure Key Vault name (3-24 characters)."
+  type        = string
+}
+
+variable "blizzard_client_id" {
+  description = "Battle.net OAuth client ID."
+  type        = string
+}
