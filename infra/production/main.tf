@@ -37,7 +37,7 @@ resource "azurerm_linux_web_app" "web" {
     SCM_DO_BUILD_DURING_DEPLOYMENT = "false"
     APP_ORIGIN                     = "https://${var.web_app_name}.azurewebsites.net"
     BLIZZARD_CLIENT_ID             = var.blizzard_client_id
-    BLIZZARD_CLIENT_SECRET         = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.web.name};SecretName=blizzard-client-secret)" 
+    BLIZZARD_CLIENT_SECRET         = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.web.name};SecretName=blizzard-client-secret)"
     SESSION_SECRET                 = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.web.name};SecretName=session-secret)"
   }
 
