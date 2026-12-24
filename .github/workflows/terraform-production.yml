@@ -57,10 +57,55 @@ jobs:
             exit 1
           fi
 
+  build-web:
+    name: Build Next.js
+    runs-on: ubuntu-24.04
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Package standalone server
+        if: github.event_name != 'pull_request'
+        run: |
+          cp -r .next/static .next/standalone/.next/
+          if [ -d public ]; then cp -r public .next/standalone/; fi
+          cd .next/standalone
+          zip -qr "$RUNNER_TEMP/nextjs.zip" .
+
+      - name: Upload application package
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nextjs-package
+          path: ${{ runner.temp }}/nextjs.zip
+          if-no-files-found: error
+          retention-days: 1
+
   plan:
     name: Plan production
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/production'
-    needs: validate
+    needs: [validate, build-web]
     runs-on: ubuntu-24.04
     environment: production-terraform-plan
     permissions:
@@ -79,6 +124,8 @@ jobs:
       TF_STATE_RESOURCE_GROUP: ${{ vars.TF_STATE_RESOURCE_GROUP }}
       TF_STATE_STORAGE_ACCOUNT: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
       TF_STATE_CONTAINER: ${{ vars.TF_STATE_CONTAINER }}
+      TF_VAR_resource_group_name: ${{ vars.AZURE_RESOURCE_GROUP }}
+      TF_VAR_web_app_name: ${{ vars.AZURE_WEBAPP_NAME }}
     steps:
       - name: Check out repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -91,7 +138,7 @@ jobs:
 
       - name: Check required environment variables
         run: |
-          for name in ARM_CLIENT_ID ARM_TENANT_ID ARM_SUBSCRIPTION_ID TF_STATE_SUBSCRIPTION_ID TF_STATE_RESOURCE_GROUP TF_STATE_STORAGE_ACCOUNT TF_STATE_CONTAINER; do
+          for name in ARM_CLIENT_ID ARM_TENANT_ID ARM_SUBSCRIPTION_ID TF_STATE_SUBSCRIPTION_ID TF_STATE_RESOURCE_GROUP TF_STATE_STORAGE_ACCOUNT TF_STATE_CONTAINER TF_VAR_resource_group_name TF_VAR_web_app_name; do
             if [[ -z "${!name}" ]]; then
               echo "::error::$name must be set in the production-plan GitHub Environment."
               exit 1
@@ -187,3 +234,36 @@ jobs:
 
       - name: Apply saved plan
         run: terraform apply -input=false -lock-timeout=5m tfplan
+
+      - name: Read web app details
+        id: web-app
+        run: |
+          echo "name=$(terraform output -raw web_app_name)" >> "$GITHUB_OUTPUT"
+          echo "resource_group=$(terraform output -raw resource_group_name)" >> "$GITHUB_OUTPUT"
+          echo "url=$(terraform output -raw web_app_url)" >> "$GITHUB_OUTPUT"
+
+      - name: Download application package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: nextjs-package
+          path: ${{ runner.temp }}/nextjs-package
+
+      - name: Sign in to Azure
+        uses: azure/login@814a0cba87cc67bdd2c5cb469183f1dbdad0e045 # v2
+        with:
+          client-id: ${{ env.ARM_CLIENT_ID }}
+          tenant-id: ${{ env.ARM_TENANT_ID }}
+          subscription-id: ${{ env.ARM_SUBSCRIPTION_ID }}
+
+      - name: Deploy Next.js
+        env:
+          WEB_APP_NAME: ${{ steps.web-app.outputs.name }}
+          RESOURCE_GROUP: ${{ steps.web-app.outputs.resource_group }}
+        run: |
+          az webapp deploy --resource-group "$RESOURCE_GROUP" --name "$WEB_APP_NAME" \
+            --src-path "$RUNNER_TEMP/nextjs-package/nextjs.zip" --type zip
+
+      - name: Check deployed application
+        env:
+          WEB_APP_URL: ${{ steps.web-app.outputs.url }}
+        run: curl --fail --silent --show-error --location --retry 10 --retry-delay 10 --retry-all-errors --max-time 15 "$WEB_APP_URL"
