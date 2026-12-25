@@ -24,8 +24,8 @@ variable "location" {
   default     = "Austria East"
 }
 
-variable "use_germany_sql" {
-  description = "Create the roster database in Germany West Central instead of the application region."
+variable "use_france_sql" {
+  description = "Create the roster database in France Central instead of the application region."
   type        = bool
   default     = false
 }

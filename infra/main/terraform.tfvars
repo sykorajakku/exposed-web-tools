@@ -1,5 +1,5 @@
-location        = "Austria East"
-use_germany_sql = true
+location       = "Austria East"
+use_france_sql = true
 
 resource_group_name = "exposed-web-tools-main-rg-001-infra"
 web_app_name        = "exposed-web-tools-main"
