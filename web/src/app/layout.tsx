@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Barlow } from "next/font/google";
+import SiteHeader from "@/app/components/site-header";
 import "./globals.css";
 
 const barlow = Barlow({
@@ -11,12 +12,16 @@ const barlow = Barlow({
 export const metadata: Metadata = {
   title: "Exposed Web Tools",
   description: "A starting point for Exposed Web Tools.",
+  referrer: "no-referrer",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={barlow.variable}>
-      <body>{children}</body>
+      <body>
+        <SiteHeader />
+        {children}
+      </body>
     </html>
   );
 }

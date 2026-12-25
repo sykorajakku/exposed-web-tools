@@ -9,13 +9,14 @@ const sessionCookie = "exposed_session";
 const transactionCookie = "exposed_oidc";
 
 type UserSession = {
-  user?: { sub: string; battleTag: string };
+  user?: { sub: string; battleTag: string; accessToken?: string; expiresAt?: number };
 };
 
 type Transaction = {
   state?: string;
   nonce?: string;
   codeVerifier?: string;
+  returnTo?: string;
 };
 
 function requiredSetting(name: string): string {
@@ -66,6 +67,17 @@ export async function getUserSession() {
 export async function currentUser() {
   if (!(await cookies()).has(sessionCookie)) return undefined;
   return (await getUserSession()).user;
+}
+
+export function hasProfileAuthorization(user: NonNullable<UserSession["user"]>) {
+  return Boolean(user.accessToken && user.expiresAt && user.expiresAt > Date.now());
+}
+
+export function safeReturnTo(value: string | null | undefined) {
+  return value && (
+    /^\/invite\/[a-f0-9]{64}$/.test(value) ||
+    /^\/rosters\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/characters$/i.test(value)
+  ) ? value : "/";
 }
 
 export async function getTransaction() {
