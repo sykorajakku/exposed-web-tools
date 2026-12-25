@@ -18,12 +18,12 @@ export default async function CharactersPage({
   const user = await currentUser();
   if (!user) redirect("/");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
-  const result = await (await database()).query<{ region: Region; characters: SavedCharacter[] }>(
-    `SELECT r.region, m.characters FROM rosters r JOIN roster_members m ON m.roster_id = r.id
+  const result = await (await database()).query<{ name: string; region: Region; characters: SavedCharacter[] }>(
+    `SELECT r.name, r.region, m.characters FROM rosters r JOIN roster_members m ON m.roster_id = r.id
      WHERE r.id = $1 AND m.user_id = $2`, [id, user.sub],
   );
   if (!result.rows.length) notFound();
-  const { region, characters: selected } = result.rows[0];
+  const { name, region, characters: selected } = result.rows[0];
   const expired = !hasProfileAuthorization(user);
   let available: Character[] = [];
   let apiError: string | undefined = error === "rate-limit"
@@ -43,18 +43,25 @@ export default async function CharactersPage({
   return (
     <main className="roster-page character-picker">
       <Link className="character-picker-back" href={`/rosters/${id}`}>← Back to roster</Link>
-      <header className="character-picker-heading">
+      <header className="character-picker-heading character-picker-heading-with-actions">
         <div>
-          <p className="character-picker-eyebrow">YOUR ROSTER · {region.toUpperCase()}</p>
+          <p className="character-picker-eyebrow">{name} · {region.toUpperCase()}</p>
           <h1>My characters</h1>
           <p>Choose the characters you want to bring to the roster.</p>
         </div>
-        <div className="character-picker-limit"><strong>8</strong><span>characters<br />maximum</span></div>
+        <div className="roster-heading-actions">
+          <div className="character-picker-limit"><strong>8</strong><span>characters<br />maximum</span></div>
+          {!expired && !apiError && (
+            <button className="roster-primary-action" type="submit" form="character-picker-form">
+              Save characters <span aria-hidden="true">→</span>
+            </button>
+          )}
+        </div>
       </header>
       {error && error !== "rate-limit" && <p role="alert">{error === "limit" ? "Select at most 8 different characters." : error === "session" ? "Your Battle.net authorization expired." : error === "api" ? "Battle.net could not load character details. Please try again." : error === "spec" ? "A selected specialization is invalid for that character." : "A selected character is no longer available."}</p>}
       {apiError && <><p role="alert">{apiError}</p><a href={`/rosters/${id}/characters`}>Try again</a></>}
       {expired ? <a href={`/login?next=${encodeURIComponent(`/rosters/${id}/characters`)}`}>Sign in again to load your characters</a> : !apiError && (
-        <form action={saveCharacters} className="character-picker-form">
+        <form id="character-picker-form" action={saveCharacters} className="character-picker-form">
           <input type="hidden" name="rosterId" value={id} />
           {available.length ? (
             <fieldset className="character-picker-fieldset">
@@ -70,15 +77,11 @@ export default async function CharactersPage({
                   />
                 ))}
               </div>
-              <p className="character-picker-note">Specialization locks are saved with your selected characters for this roster.</p>
+              <p className="character-picker-note">Selections can be changed at any time. Specialization locks are saved with your selected characters for this roster.</p>
               {available.some((character) => character.detailsSkipped) && <p className="character-picker-note">Specialization and item level are only fetched for level {MAX_CHARACTER_LEVEL} characters. Previously saved details for other characters may be out of date.</p>}
               {available.some((character) => character.profileUnavailable) && <p className="character-picker-note">Some character profiles are unavailable from Battle.net. Their specialization and item level are not shown.</p>}
             </fieldset>
           ) : <p className="character-picker-empty">No characters found in this region.</p>}
-          <div className="character-picker-footer">
-            <p>Selections can be changed at any time.</p>
-            <button type="submit">Save characters <span aria-hidden="true">→</span></button>
-          </div>
         </form>
       )}
     </main>

@@ -253,6 +253,7 @@ input:not([type="checkbox"]), select {
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.16em;
+  overflow-wrap: anywhere;
 }
 
 .home-page {
@@ -454,7 +455,8 @@ input:not([type="checkbox"]), select {
   font-size: 0.8rem;
 }
 
-.roster-detail .character-picker-heading {
+.roster-detail .character-picker-heading,
+.character-picker-heading-with-actions {
   flex-wrap: wrap;
 }
 
@@ -465,8 +467,7 @@ input:not([type="checkbox"]), select {
   gap: 1.5rem;
 }
 
-.roster-primary-action,
-.character-picker-footer button {
+.roster-primary-action {
   padding: 0.8rem 1.1rem;
   border: 0;
   border-radius: 0.35rem;
@@ -482,8 +483,7 @@ input:not([type="checkbox"]), select {
   text-decoration: none;
 }
 
-.roster-primary-action:hover,
-.character-picker-footer button:hover {
+.roster-primary-action:hover {
   background: #d9c8a4;
 }
 
@@ -884,27 +884,6 @@ input:not([type="checkbox"]), select {
 .character-picker-empty {
   color: #a9abb6;
   font-size: 0.875rem;
-}
-
-.character-picker-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-top: 2rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid #30313a;
-}
-
-.character-picker-footer p {
-  margin: 0;
-  color: #a9abb6;
-  font-size: 0.85rem;
-}
-
-.character-picker-footer button span {
-  margin-left: 0.75rem;
 }
 
 @media (max-width: 800px) {
