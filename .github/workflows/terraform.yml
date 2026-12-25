@@ -49,6 +49,7 @@ jobs:
         working-directory: infra
     env:
       DEPLOY_ENV: ${{ github.ref_name }}
+      ARM_USE_OIDC: "true"
       ARM_CLIENT_ID: ${{ vars.ARM_CLIENT_ID }}
       ARM_TENANT_ID: ${{ vars.ARM_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ vars.ARM_SUBSCRIPTION_ID }}
@@ -116,6 +117,7 @@ jobs:
         working-directory: infra
     env:
       DEPLOY_ENV: ${{ github.ref_name }}
+      ARM_USE_OIDC: "true"
       ARM_CLIENT_ID: ${{ vars.ARM_CLIENT_ID }}
       ARM_TENANT_ID: ${{ vars.ARM_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ vars.ARM_SUBSCRIPTION_ID }}
@@ -152,7 +154,7 @@ jobs:
         run: |
           terraform init -input=false \
             -backend-config="$DEPLOY_ENV/backend.hcl" \
-            -backend-config="subscription_id=$TF_STATE_SUBSCRIPTION_ID"
+            -backend-config="subscription_id=$TF_STATE_SUBSCRIPTION_ID" \
             -backend-config="resource_group_name=$TF_STATE_RESOURCE_GROUP" \
             -backend-config="storage_account_name=$TF_STATE_STORAGE_ACCOUNT" \
             -backend-config="container_name=$TF_STATE_CONTAINER" \
