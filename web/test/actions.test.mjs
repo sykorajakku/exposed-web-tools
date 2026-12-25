@@ -4,7 +4,7 @@ import { registerHooks } from "node:module";
 
 const mocks = {
   "@/lib/auth": "export async function currentUser() { return globalThis.actionTest.user; }",
-  "@/lib/db": "export async function database() { return globalThis.actionTest.db; } export async function transaction() { throw new Error('Unexpected transaction'); }",
+  "@/lib/db": "export async function database() { return globalThis.actionTest.db; } export function parseCharacters(value) { return JSON.parse(value); } export async function transaction() { throw new Error('Unexpected transaction'); }",
   "next/navigation": "export function redirect(path) { throw Object.assign(new Error('redirect'), { path }); }",
 };
 const hooks = registerHooks({
@@ -40,7 +40,7 @@ function setup() {
         queries.push({ sql, values });
         if (sql.includes("SELECT r.region")) {
           const row = rows.get(`${values[0]}:${values[1]}`);
-          return { rows: row ? [row] : [] };
+          return { rows: row ? [{ ...row, characters: JSON.stringify(row.characters) }] : [] };
         }
         if (sql.includes("UPDATE roster_members")) {
           const row = rows.get(`${values[2]}:${values[3]}`);
@@ -88,7 +88,7 @@ test("saving preserves an existing lock without class lookups and only updates t
   assert.deepEqual(rows.get(`${rosterA}:owner`).characters[0].lockedSpec, lock);
   assert.deepEqual(rows.get(`${rosterB}:owner`).characters, []);
   assert.equal(calls.some((path) => path.includes("playable-class")), false);
-  assert.match(queries.at(-1).sql, /WHERE roster_id = \$3 AND user_id = \$4/);
+  assert.match(queries.at(-1).sql, /WHERE roster_id = @p3 AND user_id = @p4/);
 });
 
 test("a newly locked specialization is validated and saved only to its roster", async (t) => {

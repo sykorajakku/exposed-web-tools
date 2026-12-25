@@ -28,46 +28,82 @@ Treat invitation links as secrets.
 
 ## Local setup
 
-Use Node.js 24 and PostgreSQL. Configure the existing Battle.net OAuth settings
-(`APP_ORIGIN`, `BLIZZARD_CLIENT_ID`, `BLIZZARD_CLIENT_SECRET`, and
-`SESSION_SECRET`) and set `DATABASE_URL` to a PostgreSQL connection string in
-`web/.env.local`. Register the callback URL `${APP_ORIGIN}/callback` with
-Battle.net and enable the `wow.profile` scope. The database user must be able to
-create tables. The app creates its roster tables on first use.
+Install Node.js 24 and Docker with Compose. Configure the Battle.net OAuth
+settings (`APP_ORIGIN`, `BLIZZARD_CLIENT_ID`, `BLIZZARD_CLIENT_SECRET`, and
+`SESSION_SECRET`) in `web/.env.local`. For the default development server, use
+`https://localhost:3000` as `APP_ORIGIN`, register its `/callback` URL with
+Battle.net, and enable the `wow.profile` scope.
 
-Run `npm ci`, then `npm run dev`. Run `npm test` and `npm run lint` for the
-targeted checks. The login must be repeated after the Battle.net access token
-expires.
+From `web`, install dependencies once with `npm ci`, then start development:
+
+```powershell
+npm run dev:local
+```
+
+This starts SQL Server 2022 in Docker, creates the empty `rosters` database if
+needed, and launches the HTTPS development server. Starting the container
+accepts the [SQL Server container license](https://learn.microsoft.com/en-us/sql/linux/quickstart-install-connect-docker).
+Docker must be running, and local port 1433 must be available. The first run
+may take a few minutes while the image downloads and SQL Server starts.
+
+The script generates a password in the ignored `web/.env.local-sql-password`
+file and passes the database connection to the development server without
+changing `web/.env.local`. Existing database settings are overridden only for
+this command. Keep the password file private and retain it with the Docker
+volume: losing it prevents reconnecting to the existing database. The database
+is persisted in a Docker volume, and the container remains running after the
+development server stops. To stop it without deleting data:
+
+```powershell
+docker compose -p exposed-web-tools-local -f compose.local.yml stop
+```
+
+`npm run dev:local` starts it again. Its local connection trusts the container's
+self-signed SQL certificate; this is not suitable for production. You can
+instead use `npm run dev` with your own SQL Server `DATABASE_URL`.
+
+Run `npm test` and `npm run lint` for the targeted checks. The login must be
+repeated after the Battle.net access token expires. To run the SQL integration
+test, set `SQL_TEST_DATABASE_URL` to a connection string for a **dedicated
+disposable SQL Server database** before running `npm test`. The test writes
+data and does not remove it.
 
 ## Azure deployment
 
-Terraform creates a PostgreSQL Flexible Server with private virtual-network
-access and integrates the App Service with that network. PostgreSQL incurs
-additional Azure charges. Ensure the subscription has the Microsoft.Network
-and Microsoft.DBforPostgreSQL resource providers registered and that the
-selected region supports the configured SKU.
-The main environment uses the General Purpose D2s v3 PostgreSQL SKU; other
-environments default to B1ms. Set `postgres_sku_name` in an environment's
-Terraform variables if another SKU is needed, and review its cost and
-availability before applying.
+Terraform creates an Azure SQL logical server and a serverless database using
+the free offer, with private endpoint and DNS access from the App Service's
+virtual network. Register the `Microsoft.Sql` and `Microsoft.Network` resource
+providers in the subscription and verify free-offer eligibility and regional
+availability before deployment.
 
-Azure PostgreSQL uses Microsoft Entra authentication only. Terraform grants
-the App Service's system-assigned managed identity PostgreSQL administrator
-access, and the app obtains a short-lived access token for each new connection
-over verified TLS. No PostgreSQL password is configured for Azure. The app
-currently needs administrator access to initialize its tables; a separate
-least-privilege application role requires a database provisioning step.
+The database is configured to pause when its monthly free allowance is
+exhausted and remain unavailable until the next month. Serverless databases can
+also take time to resume after inactivity. The free offer has no SLA. Private
+endpoints, networking, App Service, and other resources can incur charges even
+when database usage is free.
 
-Existing password-based deployments require a coordinated migration and may
-experience downtime. Review the Terraform plan before applying: removing an
-existing administrator login can require server replacement. The server and
-database are protected from Terraform destruction; back up data and plan the
-migration rather than removing that protection to apply a replacement. Existing
-tables may need ownership or permissions transferred to the managed identity.
-The deployment workflow can apply plans automatically unless the relevant
-GitHub environment requires approval; ensure a manual review is in place
-before migrating. Current or historical Terraform state, saved plans, and
-previous App Service settings may contain the old password; protect them,
-manage their retention, and retire the old credential.
-Provisioning and managed-identity connectivity must be verified in Azure
-after deployment.
+Azure SQL uses Microsoft Entra authentication only. Terraform configures the
+App Service's system-assigned managed identity as the SQL server's Entra
+administrator; the app connects using managed identity and verified TLS, with
+no database password. This administrator has broad privileges because the app
+initializes its tables. A least-privilege application role requires a separate
+database provisioning step.
+
+### Existing PostgreSQL deployments
+
+The Azure SQL database starts empty; no PostgreSQL data is migrated. Plan a
+coordinated infrastructure and application deployment, including possible
+downtime. Terraform detaches the existing PostgreSQL server, database, Entra
+administrator, subnet, and private DNS resources from its state **without
+deleting them**. They remain in Azure, can continue to incur charges, and must
+be managed separately. Do not remove them until you have reviewed any data,
+dependencies, and cleanup requirements.
+
+Review the Terraform plan before applying, including any network changes. The
+new SQL server and database are protected from Terraform destruction while
+their lifecycle rules remain configured. The deployment workflow can apply
+plans automatically unless the GitHub environment requires approval; arrange
+manual review before migration. Historical Terraform state, saved plans, and
+old App Service settings may contain former passwords; protect them and retire
+old credentials as appropriate. Verify provisioning, free-offer eligibility,
+private connectivity, and managed-identity login in Azure after deployment.

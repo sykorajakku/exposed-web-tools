@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentUser, hasProfileAuthorization } from "@/lib/auth";
-import { characterDetails, characterKey, characters, compareCharacters, isRateLimited, MAX_CHARACTER_LEVEL, withSavedDetails, type Character, type Region, type SavedCharacter } from "@/lib/battlenet";
-import { database } from "@/lib/db";
+import { characterDetails, characterKey, characters, compareCharacters, isRateLimited, MAX_CHARACTER_LEVEL, withSavedDetails, type Character, type Region } from "@/lib/battlenet";
+import { database, parseCharacters } from "@/lib/db";
 import { saveCharacters } from "@/app/actions";
 import CharacterPickerCard from "@/app/components/character-picker-card";
 
@@ -18,12 +18,13 @@ export default async function CharactersPage({
   const user = await currentUser();
   if (!user) redirect("/");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
-  const result = await (await database()).query<{ name: string; region: Region; characters: SavedCharacter[] }>(
+  const result = await (await database()).query<{ name: string; region: Region; characters: string }>(
     `SELECT r.name, r.region, m.characters FROM rosters r JOIN roster_members m ON m.roster_id = r.id
-     WHERE r.id = $1 AND m.user_id = $2`, [id, user.sub],
+     WHERE r.id = @p1 AND m.user_id = @p2`, [id, user.sub],
   );
   if (!result.rows.length) notFound();
-  const { name, region, characters: selected } = result.rows[0];
+  const { name, region, characters: storedCharacters } = result.rows[0];
+  const selected = parseCharacters(storedCharacters);
   const expired = !hasProfileAuthorization(user);
   let available: Character[] = [];
   let apiError: string | undefined = error === "rate-limit"

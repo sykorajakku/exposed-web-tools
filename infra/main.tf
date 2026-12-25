@@ -30,67 +30,64 @@ resource "azurerm_subnet" "web" {
   }
 }
 
-resource "azurerm_subnet" "postgres" {
-  name                 = "postgres"
+resource "azurerm_subnet" "sql" {
+  name                 = "sql-private-endpoint"
   resource_group_name  = var.resource_group_name
   virtual_network_name = azurerm_virtual_network.web.name
-  address_prefixes     = ["10.40.2.0/24"]
-  service_endpoints    = ["Microsoft.Storage"]
-
-  delegation {
-    name = "postgres"
-    service_delegation {
-      name    = "Microsoft.DBforPostgreSQL/flexibleServers"
-      actions = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
-    }
-  }
+  address_prefixes     = ["10.40.3.0/24"]
 }
 
-resource "azurerm_private_dns_zone" "postgres" {
-  name                = "${var.web_app_name}.private.postgres.database.azure.com"
+resource "azurerm_private_dns_zone" "sql" {
+  name                = "privatelink.database.windows.net"
   resource_group_name = var.resource_group_name
 }
 
-resource "azurerm_private_dns_zone_virtual_network_link" "postgres" {
-  name                  = "${var.web_app_name}-postgres-link"
+resource "azurerm_private_dns_zone_virtual_network_link" "sql" {
+  name                  = "${var.web_app_name}-sql-link"
   resource_group_name   = var.resource_group_name
-  private_dns_zone_name = azurerm_private_dns_zone.postgres.name
+  private_dns_zone_name = azurerm_private_dns_zone.sql.name
   virtual_network_id    = azurerm_virtual_network.web.id
 }
 
-resource "azurerm_postgresql_flexible_server" "rosters" {
-  name                          = "${var.web_app_name}-pg"
-  resource_group_name           = var.resource_group_name
-  location                      = var.location
-  version                       = "16"
-  delegated_subnet_id           = azurerm_subnet.postgres.id
-  private_dns_zone_id           = azurerm_private_dns_zone.postgres.id
-  public_network_access_enabled = false
-  sku_name                      = var.postgres_sku_name
-  storage_mb                    = 32768
-  backup_retention_days         = 7
-
-  authentication {
-    active_directory_auth_enabled = true
-    password_auth_enabled         = false
-    tenant_id                     = data.azurerm_client_config.current.tenant_id
-  }
-
+removed {
+  from = azurerm_postgresql_flexible_server_active_directory_administrator.web
   lifecycle {
-    prevent_destroy = true
+    destroy = false
   }
-
-  depends_on = [azurerm_private_dns_zone_virtual_network_link.postgres]
 }
 
-resource "azurerm_postgresql_flexible_server_database" "rosters" {
-  name      = "rosters"
-  server_id = azurerm_postgresql_flexible_server.rosters.id
-  collation = "en_US.utf8"
-  charset   = "UTF8"
-
+removed {
+  from = azurerm_postgresql_flexible_server_database.rosters
   lifecycle {
-    prevent_destroy = true
+    destroy = false
+  }
+}
+
+removed {
+  from = azurerm_postgresql_flexible_server.rosters
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = azurerm_subnet.postgres
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = azurerm_private_dns_zone_virtual_network_link.postgres
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = azurerm_private_dns_zone.postgres
+  lifecycle {
+    destroy = false
   }
 }
 
@@ -127,9 +124,8 @@ resource "azurerm_linux_web_app" "web" {
     BLIZZARD_CLIENT_SECRET         = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.web.name};SecretName=blizzard-client-secret)"
     SESSION_SECRET                 = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.web.name};SecretName=session-secret)"
     DATABASE_AUTH                  = "managed-identity"
-    DATABASE_HOST                  = azurerm_postgresql_flexible_server.rosters.fqdn
-    DATABASE_NAME                  = azurerm_postgresql_flexible_server_database.rosters.name
-    DATABASE_USER                  = var.web_app_name
+    DATABASE_HOST                  = "${var.web_app_name}-sql.database.windows.net"
+    DATABASE_NAME                  = "rosters"
   }
 
   site_config {
@@ -143,13 +139,71 @@ resource "azurerm_linux_web_app" "web" {
   }
 }
 
-resource "azurerm_postgresql_flexible_server_active_directory_administrator" "web" {
-  server_name         = azurerm_postgresql_flexible_server.rosters.name
+resource "azurerm_mssql_server" "rosters" {
+  name                          = "${var.web_app_name}-sql"
+  resource_group_name           = var.resource_group_name
+  location                      = var.location
+  version                       = "12.0"
+  minimum_tls_version           = "1.2"
+  public_network_access_enabled = false
+  connection_policy             = "Proxy"
+
+  azuread_administrator {
+    login_username              = azurerm_linux_web_app.web.name
+    object_id                   = azurerm_linux_web_app.web.identity[0].principal_id
+    tenant_id                   = data.azurerm_client_config.current.tenant_id
+    azuread_authentication_only = true
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "azapi_resource" "rosters" {
+  type      = "Microsoft.Sql/servers/databases@2023-08-01"
+  parent_id = azurerm_mssql_server.rosters.id
+  name      = "rosters"
+  location  = var.location
+
+  body = {
+    sku = {
+      name     = "GP_S_Gen5"
+      tier     = "GeneralPurpose"
+      family   = "Gen5"
+      capacity = 2
+    }
+    properties = {
+      createMode                       = "Default"
+      maxSizeBytes                     = 34359738368
+      requestedBackupStorageRedundancy = "Local"
+      useFreeLimit                     = true
+      freeLimitExhaustionBehavior      = "AutoPause"
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "azurerm_private_endpoint" "sql" {
+  name                = "${var.web_app_name}-sql-endpoint"
+  location            = var.location
   resource_group_name = var.resource_group_name
-  tenant_id           = data.azurerm_client_config.current.tenant_id
-  object_id           = azurerm_linux_web_app.web.identity[0].principal_id
-  principal_name      = azurerm_linux_web_app.web.name
-  principal_type      = "ServicePrincipal"
+  subnet_id           = azurerm_subnet.sql.id
+
+  private_service_connection {
+    name                           = "${var.web_app_name}-sql-connection"
+    private_connection_resource_id = azurerm_mssql_server.rosters.id
+    subresource_names              = ["sqlServer"]
+    is_manual_connection           = false
+  }
+
+  private_dns_zone_group {
+    name                 = "sql"
+    private_dns_zone_ids = [azurerm_private_dns_zone.sql.id]
+  }
 }
 
 resource "azurerm_role_assignment" "web_key_vault_secrets" {
