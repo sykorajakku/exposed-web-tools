@@ -9,9 +9,12 @@ const barlow = Barlow({
   variable: "--font-barlow",
 });
 
+const description = "Organize World of Warcraft raid groups.";
+
 export const metadata: Metadata = {
   title: "Exposed Web Tools",
-  description: "A starting point for Exposed Web Tools.",
+  description,
+  openGraph: { description },
   referrer: "no-referrer",
 };
 
