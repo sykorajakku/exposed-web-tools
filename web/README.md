@@ -46,9 +46,10 @@ access and integrates the App Service with that network. PostgreSQL incurs
 additional Azure charges. Ensure the subscription has the Microsoft.Network
 and Microsoft.DBforPostgreSQL resource providers registered and that the
 selected region supports the configured SKU.
-The main environment uses the B2s PostgreSQL SKU; other environments default
-to B1ms. Set `postgres_sku_name` in an environment's Terraform variables if
-another SKU is needed, and review its cost and availability before applying.
+The main environment uses the General Purpose D2s v3 PostgreSQL SKU; other
+environments default to B1ms. Set `postgres_sku_name` in an environment's
+Terraform variables if another SKU is needed, and review its cost and
+availability before applying.
 
 Azure PostgreSQL uses Microsoft Entra authentication only. Terraform grants
 the App Service's system-assigned managed identity PostgreSQL administrator
