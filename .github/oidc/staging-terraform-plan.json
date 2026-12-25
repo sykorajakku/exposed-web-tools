@@ -1,0 +1,9 @@
+{
+  "name": "github-staging-terraform-plan",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "subject": "repo:sykorajakku@24711447/exposed-web-tools@1509709071:environment:staging-terraform-plan",
+  "description": "GitHub Actions Terraform plan for staging",
+  "audiences": [
+    "api://AzureADTokenExchange"
+  ]
+}
