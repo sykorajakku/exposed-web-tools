@@ -23,16 +23,13 @@ export default async function Home({
         <>
           <header className="character-picker-heading home-heading">
             <div>
-              <p className="character-picker-eyebrow">YOUR TEAMS · WORLD OF WARCRAFT</p>
-              <h1>My rosters</h1>
-              <p>All your rosters and their players, in one place.</p>
+              <h1 className="character-picker-eyebrow">YOUR ROSTERS · WORLD OF WARCRAFT</h1>
             </div>
             <div className="character-picker-limit"><strong>{ownedCount}</strong><span>of 5 owned<br />rosters</span></div>
           </header>
           <div className="home-layout">
-            <section className="home-rosters" aria-labelledby="home-rosters-heading">
+            <section className="home-rosters" aria-label="Your rosters">
               <div className="roster-players-heading">
-                <div><p className="character-picker-eyebrow">YOUR ROSTERS</p><h2 id="home-rosters-heading">Your teams</h2></div>
                 <span>{rosters.length} {rosters.length === 1 ? "roster" : "rosters"}</span>
               </div>
               {rosters.length ? (
@@ -52,13 +49,12 @@ export default async function Home({
                 </ul>
               ) : <div className="home-roster-empty"><strong>No rosters yet</strong><p>Create a roster or join one using an invitation link.</p></div>}
             </section>
-            <section className="home-create roster-invitation" aria-labelledby="create-roster-heading">
-              <p className="character-picker-eyebrow">BUILD YOUR TEAM</p>
-              <h2 id="create-roster-heading">Create a roster</h2>
+            <section className="home-create roster-invitation" aria-label="Create a roster">
+              <p className="character-picker-eyebrow">BUILD YOUR ROSTER</p>
               <p>Choose a name and region to get started. The region cannot be changed later.</p>
               {error && <p className="login-error" role="alert">{error === "roster-limit" ? "You already own 5 rosters." : "Enter a name and choose a region."}</p>}
               <form action={createRoster} className="create-roster">
-                <label>Roster name <input name="name" required maxLength={80} placeholder="e.g. Raid team" /></label>
+                <label>Roster name <input name="name" required maxLength={80} placeholder="e.g. Raid roster" /></label>
                 <label>Region
                   <select name="region" defaultValue="eu">
                     <option value="eu">Europe</option>
@@ -79,7 +75,6 @@ export default async function Home({
               <p className="character-picker-eyebrow">WORLD OF WARCRAFT · ROSTER TOOLS</p>
               <h1>Your team, together.</h1>
               <p>Bring your players and their characters together in one place.</p>
-              <a className="roster-primary-action" href="/login">Sign in with Battle.net <span aria-hidden="true">→</span></a>
             </div>
           </header>
           <div className="home-features" aria-label="Roster features">
