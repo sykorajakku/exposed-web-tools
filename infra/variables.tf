@@ -24,6 +24,12 @@ variable "location" {
   default     = "Austria East"
 }
 
+variable "use_germany_sql" {
+  description = "Create the roster database in Germany West Central instead of the application region."
+  type        = bool
+  default     = false
+}
+
 variable "key_vault_name" {
   description = "Globally unique Azure Key Vault name (3-24 characters)."
   type        = string

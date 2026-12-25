@@ -76,6 +76,15 @@ virtual network. Register the `Microsoft.Sql` and `Microsoft.Network` resource
 providers in the subscription and verify free-offer eligibility and regional
 availability before deployment.
 
+For the main environment, the SQL server and database are in Germany West
+Central; the app, virtual network, and private endpoint remain in Austria East.
+Cross-region traffic can incur additional charges. The previously created SQL
+server remains managed and protected in Austria East; no data is transferred.
+The new database starts empty. If the previous database exists in Terraform
+state, its destruction protection blocks the switch until a safe migration is
+planned. Review the plan before applying, including replacement of the
+private endpoint. The app can be unavailable during the switch.
+
 The database is configured to pause when its monthly free allowance is
 exhausted and remain unavailable until the next month. Serverless databases can
 also take time to resume after inactivity. The free offer has no SLA. Private
