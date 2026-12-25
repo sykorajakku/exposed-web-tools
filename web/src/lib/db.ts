@@ -1,15 +1,45 @@
 import "server-only";
 
+import { ManagedIdentityCredential } from "@azure/identity";
 import { Pool, type PoolClient } from "pg";
 
 const globalDb = globalThis as typeof globalThis & { rosterPool?: Pool; rosterSchema?: Promise<void> };
+const postgresScope = "https://ossrdbms-aad.database.windows.net/.default";
+
+function requiredSetting(name: string): string {
+  const value = process.env[name];
+  if (!value || value.startsWith("@Microsoft.KeyVault(")) {
+    throw new Error(`Missing or unresolved ${name} configuration`);
+  }
+  return value;
+}
 
 function pool() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString || connectionString.startsWith("@Microsoft.KeyVault(")) {
-    throw new Error("Missing or unresolved DATABASE_URL configuration");
+  if (globalDb.rosterPool) return globalDb.rosterPool;
+  const auth = process.env.DATABASE_AUTH;
+  if (auth === "managed-identity") {
+    const host = requiredSetting("DATABASE_HOST");
+    const database = requiredSetting("DATABASE_NAME");
+    const user = requiredSetting("DATABASE_USER");
+    const credential = new ManagedIdentityCredential();
+    globalDb.rosterPool = new Pool({
+      host,
+      database,
+      user,
+      port: 5432,
+      ssl: { rejectUnauthorized: true },
+      max: 10,
+      password: async () => {
+        const token = await credential.getToken(postgresScope);
+        if (!token?.token) throw new Error("Managed identity did not return a PostgreSQL access token");
+        return token.token;
+      },
+    });
+  } else if (!auth || auth === "connection-string") {
+    globalDb.rosterPool = new Pool({ connectionString: requiredSetting("DATABASE_URL"), max: 10 });
+  } else {
+    throw new Error(`Unsupported DATABASE_AUTH configuration: ${auth}`);
   }
-  globalDb.rosterPool ??= new Pool({ connectionString, max: 10 });
   return globalDb.rosterPool;
 }
 

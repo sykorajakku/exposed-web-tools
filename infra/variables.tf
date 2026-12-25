@@ -43,14 +43,3 @@ variable "blizzard_client_id" {
     error_message = "The Blizzard client ID must not be empty."
   }
 }
-
-variable "postgres_admin_password" {
-  description = "Password for the privately networked roster database administrator."
-  type        = string
-  sensitive   = true
-
-  validation {
-    condition     = length(var.postgres_admin_password) >= 16
-    error_message = "The PostgreSQL administrator password must contain at least 16 characters."
-  }
-}

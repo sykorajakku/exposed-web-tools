@@ -66,11 +66,19 @@ resource "azurerm_postgresql_flexible_server" "rosters" {
   delegated_subnet_id           = azurerm_subnet.postgres.id
   private_dns_zone_id           = azurerm_private_dns_zone.postgres.id
   public_network_access_enabled = false
-  administrator_login           = "rosteradmin"
-  administrator_password        = var.postgres_admin_password
   sku_name                      = "B_Standard_B1ms"
   storage_mb                    = 32768
   backup_retention_days         = 7
+
+  authentication {
+    active_directory_auth_enabled = true
+    password_auth_enabled         = false
+    tenant_id                     = data.azurerm_client_config.current.tenant_id
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 
   depends_on = [azurerm_private_dns_zone_virtual_network_link.postgres]
 }
@@ -80,6 +88,10 @@ resource "azurerm_postgresql_flexible_server_database" "rosters" {
   server_id = azurerm_postgresql_flexible_server.rosters.id
   collation = "en_US.utf8"
   charset   = "UTF8"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azurerm_key_vault" "web" {
@@ -114,7 +126,10 @@ resource "azurerm_linux_web_app" "web" {
     BLIZZARD_CLIENT_ID             = var.blizzard_client_id
     BLIZZARD_CLIENT_SECRET         = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.web.name};SecretName=blizzard-client-secret)"
     SESSION_SECRET                 = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.web.name};SecretName=session-secret)"
-    DATABASE_URL                   = "postgresql://rosteradmin:${urlencode(var.postgres_admin_password)}@${azurerm_postgresql_flexible_server.rosters.fqdn}:5432/${azurerm_postgresql_flexible_server_database.rosters.name}?sslmode=verify-full"
+    DATABASE_AUTH                  = "managed-identity"
+    DATABASE_HOST                  = azurerm_postgresql_flexible_server.rosters.fqdn
+    DATABASE_NAME                  = azurerm_postgresql_flexible_server_database.rosters.name
+    DATABASE_USER                  = var.web_app_name
   }
 
   site_config {
@@ -126,6 +141,15 @@ resource "azurerm_linux_web_app" "web" {
       node_version = "24-lts"
     }
   }
+}
+
+resource "azurerm_postgresql_flexible_server_active_directory_administrator" "web" {
+  server_name         = azurerm_postgresql_flexible_server.rosters.name
+  resource_group_name = var.resource_group_name
+  tenant_id           = data.azurerm_client_config.current.tenant_id
+  object_id           = azurerm_linux_web_app.web.identity[0].principal_id
+  principal_name      = azurerm_linux_web_app.web.name
+  principal_type      = "ServicePrincipal"
 }
 
 resource "azurerm_role_assignment" "web_key_vault_secrets" {

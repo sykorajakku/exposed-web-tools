@@ -47,11 +47,23 @@ additional Azure charges. Ensure the subscription has the Microsoft.Network
 and Microsoft.DBforPostgreSQL resource providers registered and that the
 selected region supports the configured SKU.
 
-Set `POSTGRES_ADMIN_PASSWORD` in each GitHub `*-terraform-plan` environment
-before running the infrastructure workflow. It must meet Azure PostgreSQL
-password requirements and contain at least 16 characters. The password and
-connection string are sensitive but are stored in Terraform state and the
-App Service settings; protect access to both and to saved Terraform plans.
-The application currently connects as the PostgreSQL administrator because it
-initializes its own tables. Provisioning and database connectivity should be
-verified in the target Azure environment after deployment.
+Azure PostgreSQL uses Microsoft Entra authentication only. Terraform grants
+the App Service's system-assigned managed identity PostgreSQL administrator
+access, and the app obtains a short-lived access token for each new connection
+over verified TLS. No PostgreSQL password is configured for Azure. The app
+currently needs administrator access to initialize its tables; a separate
+least-privilege application role requires a database provisioning step.
+
+Existing password-based deployments require a coordinated migration and may
+experience downtime. Review the Terraform plan before applying: removing an
+existing administrator login can require server replacement. The server and
+database are protected from Terraform destruction; back up data and plan the
+migration rather than removing that protection to apply a replacement. Existing
+tables may need ownership or permissions transferred to the managed identity.
+The deployment workflow can apply plans automatically unless the relevant
+GitHub environment requires approval; ensure a manual review is in place
+before migrating. Current or historical Terraform state, saved plans, and
+previous App Service settings may contain the old password; protect them,
+manage their retention, and retire the old credential.
+Provisioning and managed-identity connectivity must be verified in Azure
+after deployment.
