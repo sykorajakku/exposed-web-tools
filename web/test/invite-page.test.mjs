@@ -7,7 +7,7 @@ import ts from "typescript";
 
 const pageUrl = new URL("../src/app/invite/[token]/page.tsx", import.meta.url).href;
 const mocks = {
-  "@/lib/auth": "export async function currentUser() { return globalThis.invitePageTestUser; }",
+  "@/lib/auth": "export function appOrigin() { return 'https://example.test'; } export async function currentUser() { return globalThis.invitePageTestUser; }",
   "@/app/actions": "export async function joinRoster() {}",
   "@/lib/db": "export async function database() { return globalThis.invitePageTestDb; }",
 };
@@ -99,6 +99,14 @@ test("preview metadata uses the active invitation and hides details for revoked 
   assert.equal(metadata.openGraph.title, metadata.title);
   assert.equal(metadata.openGraph.description, metadata.description);
   assert.equal(metadata.twitter.description, metadata.description);
+  const image = new URL(metadata.openGraph.images[0].url);
+  assert.equal(image.origin, "https://example.test");
+  assert.equal(metadata.twitter.images[0], image.href);
+  assert.equal(metadata.icons.icon.url, image.pathname);
+  const png = readFileSync(new URL(`../public${image.pathname}`, import.meta.url));
+  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(png.readUInt32BE(16), metadata.openGraph.images[0].width);
+  assert.equal(png.readUInt32BE(20), metadata.openGraph.images[0].height);
   assert.deepEqual(metadata.robots, { index: false, follow: false });
   assert.deepEqual(queries[0].values, [token]);
   assert.match(queries[0].sql, /m\.user_id = r\.owner_id/);

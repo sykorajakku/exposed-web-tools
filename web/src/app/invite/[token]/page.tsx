@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cache } from "react";
-import { currentUser } from "@/lib/auth";
+import { appOrigin, currentUser } from "@/lib/auth";
 import { database } from "@/lib/db";
 import { joinRoster } from "@/app/actions";
 
@@ -28,11 +28,13 @@ export async function generateMetadata({ params }: Pick<InviteProps, "params">):
   const description = roster
     ? `${roster.battle_tag} invites you to join ${roster.name} on Exposed Web Tools.`
     : "This invitation is invalid or no longer available.";
+  const image = new URL("/exposed-invite.png", appOrigin()).toString();
   return {
     title,
     description,
-    openGraph: { title, description },
-    twitter: { title, description },
+    icons: { icon: { url: "/exposed-invite.png", type: "image/png", sizes: "512x512" } },
+    openGraph: { title, description, images: [{ url: image, width: 512, height: 512, alt: "Exposed Web Tools logo" }] },
+    twitter: { card: "summary", title, description, images: [image] },
     robots: { index: false, follow: false },
   };
 }
