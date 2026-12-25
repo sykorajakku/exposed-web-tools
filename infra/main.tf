@@ -66,7 +66,7 @@ resource "azurerm_postgresql_flexible_server" "rosters" {
   delegated_subnet_id           = azurerm_subnet.postgres.id
   private_dns_zone_id           = azurerm_private_dns_zone.postgres.id
   public_network_access_enabled = false
-  sku_name                      = "B_Standard_B1ms"
+  sku_name                      = var.postgres_sku_name
   storage_mb                    = 32768
   backup_retention_days         = 7
 
