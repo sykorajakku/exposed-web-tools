@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { currentUser } from "@/lib/auth";
+import HeaderSignIn from "@/app/components/header-sign-in";
 
 export default async function SiteHeader() {
   const user = await currentUser();
@@ -28,7 +29,7 @@ export default async function SiteHeader() {
               </div>
             </div>
           ) : (
-            <a className="header-action" href="/login">Sign in with Battle.net</a>
+            <HeaderSignIn />
           )}
         </div>
       </div>
