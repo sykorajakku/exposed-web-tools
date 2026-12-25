@@ -109,6 +109,20 @@ removed {
   }
 }
 
+removed {
+  from = azapi_resource.rosters_germany
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = azurerm_mssql_server.rosters_germany
+  lifecycle {
+    destroy = false
+  }
+}
+
 resource "azurerm_key_vault" "web" {
   name                       = var.key_vault_name
   resource_group_name        = var.resource_group_name
@@ -142,7 +156,7 @@ resource "azurerm_linux_web_app" "web" {
     BLIZZARD_CLIENT_SECRET         = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.web.name};SecretName=blizzard-client-secret)"
     SESSION_SECRET                 = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.web.name};SecretName=session-secret)"
     DATABASE_AUTH                  = "managed-identity"
-    DATABASE_HOST                  = var.use_germany_sql ? "${var.web_app_name}-sql-de.database.windows.net" : "${var.web_app_name}-sql.database.windows.net"
+    DATABASE_HOST                  = var.use_france_sql ? "${var.web_app_name}-sql-fr.database.windows.net" : "${var.web_app_name}-sql.database.windows.net"
     DATABASE_NAME                  = "rosters"
   }
 
@@ -184,7 +198,7 @@ moved {
 }
 
 resource "azapi_resource" "rosters" {
-  count     = var.use_germany_sql ? 0 : 1
+  count     = var.use_france_sql ? 0 : 1
   type      = "Microsoft.Sql/servers/databases@2023-08-01"
   parent_id = azurerm_mssql_server.rosters.id
   name      = "rosters"
@@ -197,11 +211,11 @@ resource "azapi_resource" "rosters" {
   }
 }
 
-resource "azurerm_mssql_server" "rosters_germany" {
-  count                         = var.use_germany_sql ? 1 : 0
-  name                          = "${var.web_app_name}-sql-de"
+resource "azurerm_mssql_server" "rosters_france" {
+  count                         = var.use_france_sql ? 1 : 0
+  name                          = "${var.web_app_name}-sql-fr"
   resource_group_name           = var.resource_group_name
-  location                      = "Germany West Central"
+  location                      = "France Central"
   version                       = "12.0"
   minimum_tls_version           = "1.2"
   public_network_access_enabled = false
@@ -219,12 +233,12 @@ resource "azurerm_mssql_server" "rosters_germany" {
   }
 }
 
-resource "azapi_resource" "rosters_germany" {
-  count     = var.use_germany_sql ? 1 : 0
+resource "azapi_resource" "rosters_france" {
+  count     = var.use_france_sql ? 1 : 0
   type      = "Microsoft.Sql/servers/databases@2023-08-01"
-  parent_id = azurerm_mssql_server.rosters_germany[0].id
+  parent_id = azurerm_mssql_server.rosters_france[0].id
   name      = "rosters"
-  location  = "Germany West Central"
+  location  = "France Central"
 
   body = local.roster_database_body
 
@@ -241,7 +255,7 @@ resource "azurerm_private_endpoint" "sql" {
 
   private_service_connection {
     name                           = "${var.web_app_name}-sql-connection"
-    private_connection_resource_id = var.use_germany_sql ? azurerm_mssql_server.rosters_germany[0].id : azurerm_mssql_server.rosters.id
+    private_connection_resource_id = var.use_france_sql ? azurerm_mssql_server.rosters_france[0].id : azurerm_mssql_server.rosters.id
     subresource_names              = ["sqlServer"]
     is_manual_connection           = false
   }
