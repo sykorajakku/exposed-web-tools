@@ -1,5 +1,6 @@
 location = "Austria East"
 
+postgres_sku_name   = "B_Standard_B2s"
 resource_group_name = "exposed-web-tools-main-rg-001-infra"
 web_app_name        = "exposed-web-tools-main"
 key_vault_name      = "exposed-wt-main-kv"
