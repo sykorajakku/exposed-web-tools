@@ -1,0 +1,130 @@
+name: CI and deployment
+
+on:
+  pull_request:
+    branches: [main, staging, production]
+  push:
+    branches: [main, staging, production]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  require-staging-source:
+    name: Require staging as PR source
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Reject pull requests from other branches or repositories
+        if: github.event_name == 'pull_request' && github.base_ref == 'production'
+        env:
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [[ "$PR_HEAD_REF" != "staging" || "$PR_HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" ]]; then
+            echo "Pull requests into production must come from this repository's staging branch." >&2
+            exit 1
+          fi
+
+  changes:
+    name: Detect changes
+    needs: require-staging-source
+    runs-on: ubuntu-24.04
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Identify affected workflows
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          web=false
+          infra=false
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            web=true
+            infra=true
+          else
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              base="$PR_BASE"
+            else
+              base="$PUSH_BEFORE"
+            fi
+            if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              echo "::warning::Previous commit is unavailable; running both pipelines."
+              web=true
+              infra=true
+            else
+              git diff --no-renames --name-only -z "$base" "$GITHUB_SHA" > "$RUNNER_TEMP/changed-files"
+              while IFS= read -r -d '' path; do
+                case "$path" in
+                  web/*|.github/workflows/web-build.yml|.github/workflows/web-deploy.yml) web=true ;;
+                  infra/*|.github/workflows/terraform.yml) infra=true ;;
+                  .github/workflows/ci.yml) web=true; infra=true ;;
+                esac
+              done < "$RUNNER_TEMP/changed-files"
+            fi
+          fi
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "infra=$infra" >> "$GITHUB_OUTPUT"
+
+  build-web:
+    name: Build web app
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/web-build.yml
+
+  infrastructure:
+    name: Infrastructure
+    needs: [changes, build-web]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.infra == 'true' && (needs.build-web.result == 'success' || (needs.changes.outputs.web == 'false' && needs.build-web.result == 'skipped')) }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/terraform.yml
+
+  deploy-web:
+    name: Deploy web app
+    needs: [changes, build-web, infrastructure]
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/production') && needs.changes.result == 'success' && needs.changes.outputs.web == 'true' && needs.build-web.result == 'success' && (needs.infrastructure.result == 'success' || (needs.changes.outputs.infra == 'false' && needs.infrastructure.result == 'skipped')) }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/web-deploy.yml
+
+  ci-result:
+    name: CI result
+    if: ${{ always() }}
+    needs: [require-staging-source, changes, build-web, infrastructure, deploy-web]
+    runs-on: ubuntu-24.04
+    env:
+      SOURCE_RESULT: ${{ needs.require-staging-source.result }}
+      CHANGES_RESULT: ${{ needs.changes.result }}
+      BUILD_RESULT: ${{ needs.build-web.result }}
+      INFRA_RESULT: ${{ needs.infrastructure.result }}
+      DEPLOY_RESULT: ${{ needs.deploy-web.result }}
+    steps:
+      - name: Check pipeline results
+        run: |
+          if [[ "$SOURCE_RESULT" != "success" || "$CHANGES_RESULT" != "success" ]]; then
+            echo "::error::Source validation or change detection did not succeed."
+            exit 1
+          fi
+          for result in "$BUILD_RESULT" "$INFRA_RESULT" "$DEPLOY_RESULT"; do
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "::error::A component workflow did not succeed: $result."
+              exit 1
+            fi
+          done

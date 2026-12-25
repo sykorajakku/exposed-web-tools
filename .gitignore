@@ -3,8 +3,13 @@
 *.tfstate
 *.tfstate.*
 *.tfplan
+tfplan
+tfplan.txt
 crash.log
 crash.*.log
 *.tfvars
 *.tfvars.json
 !*.tfvars.example
+!infra/main/terraform.tfvars
+!infra/production/terraform.tfvars
+!infra/staging/terraform.tfvars
