@@ -12,7 +12,7 @@ export default async function Home({
   const { login, error } = await searchParams;
   const rosters = user ? (await (await database()).query<{ id: string; name: string; region: string; owner_id: string }>(
     `SELECT r.id, r.name, r.region, r.owner_id FROM rosters r
-     JOIN roster_members m ON m.roster_id = r.id WHERE m.user_id = $1 ORDER BY r.created_at`,
+     JOIN roster_members m ON m.roster_id = r.id WHERE m.user_id = @p1 ORDER BY r.created_at`,
     [user.sub],
   )).rows : [];
   const ownedCount = user ? rosters.filter((roster) => roster.owner_id === user.sub).length : 0;

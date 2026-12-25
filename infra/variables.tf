@@ -24,17 +24,6 @@ variable "location" {
   default     = "Austria East"
 }
 
-variable "postgres_sku_name" {
-  description = "Azure PostgreSQL Flexible Server SKU."
-  type        = string
-  default     = "B_Standard_B1ms"
-
-  validation {
-    condition     = length(trimspace(var.postgres_sku_name)) > 0
-    error_message = "The PostgreSQL SKU must not be empty."
-  }
-}
-
 variable "key_vault_name" {
   description = "Globally unique Azure Key Vault name (3-24 characters)."
   type        = string
