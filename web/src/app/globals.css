@@ -2,6 +2,10 @@
   box-sizing: border-box;
 }
 
+:root {
+  --heading-accent: #41b5e4;
+}
+
 html,
 body {
   min-height: 100%;
@@ -245,7 +249,7 @@ input:not([type="checkbox"]), select {
 
 .character-picker-heading .character-picker-eyebrow {
   margin: 0;
-  color: #d3b778;
+  color: var(--heading-accent);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -358,7 +362,7 @@ input:not([type="checkbox"]), select {
 
 .home-create .character-picker-eyebrow {
   margin: 0 0 0.5rem;
-  color: #d3b778;
+  color: var(--heading-accent);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -591,7 +595,7 @@ input:not([type="checkbox"]), select {
 
 .roster-players-heading .character-picker-eyebrow {
   margin: 0 0 0.4rem;
-  color: #d3b778;
+  color: var(--heading-accent);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.16em;
