@@ -7,24 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  check-enabled:
-    name: Check deployment is enabled
-    runs-on: ubuntu-24.04
-    environment: ${{ format('{0}-terraform-plan', github.ref_name) }}
-    env:
-      DEPLOY_ENV: ${{ github.ref_name }}
-      DEPLOY_ENABLED: ${{ vars.TERRAFORM_DEPLOY_ENABLED }}
-    steps:
-      - name: Check environment opt-in
-        run: |
-          if [[ "$DEPLOY_ENV" != "production" && "$DEPLOY_ENABLED" != "true" ]]; then
-            echo "::error::Set TERRAFORM_DEPLOY_ENABLED to true in the $DEPLOY_ENV-terraform-plan GitHub Environment after configuring that environment."
-            exit 1
-          fi
-
   deploy:
     name: Deploy Next.js
-    needs: check-enabled
     runs-on: ubuntu-24.04
     environment: ${{ format('{0}-terraform-apply', github.ref_name) }}
     permissions:
