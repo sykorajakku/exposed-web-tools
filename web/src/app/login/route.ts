@@ -1,8 +1,8 @@
 import * as oauth from "oauth4webapi";
 import { NextResponse } from "next/server";
-import { getTransaction, oidcConfiguration } from "@/lib/auth";
+import { getTransaction, oidcConfiguration, safeReturnTo } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const { as, client, redirectUri } = await oidcConfiguration();
     if (!as.authorization_endpoint) throw new Error("Missing authorization endpoint");
@@ -11,6 +11,7 @@ export async function GET() {
     transaction.state = oauth.generateRandomState();
     transaction.nonce = oauth.generateRandomNonce();
     transaction.codeVerifier = oauth.generateRandomCodeVerifier();
+    transaction.returnTo = safeReturnTo(new URL(request.url).searchParams.get("next"));
     const challenge = await oauth.calculatePKCECodeChallenge(transaction.codeVerifier);
 
     const url = new URL(as.authorization_endpoint);
@@ -18,7 +19,7 @@ export async function GET() {
       client_id: client.client_id,
       redirect_uri: redirectUri,
       response_type: "code",
-      scope: "openid",
+      scope: "openid wow.profile",
       state: transaction.state,
       nonce: transaction.nonce,
       code_challenge: challenge,

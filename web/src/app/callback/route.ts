@@ -1,12 +1,12 @@
 import * as oauth from "oauth4webapi";
 import { NextResponse } from "next/server";
-import { appOrigin, getTransaction, getUserSession, oidcConfiguration } from "@/lib/auth";
+import { appOrigin, getTransaction, getUserSession, oidcConfiguration, safeReturnTo } from "@/lib/auth";
 
 export async function GET(request: Request) {
   let stage = "transaction validation";
   try {
     const transaction = await getTransaction();
-    const { state, nonce, codeVerifier } = transaction;
+    const { state, nonce, codeVerifier, returnTo } = transaction;
     transaction.destroy();
     if (!state || !nonce || !codeVerifier) throw new Error("Missing login transaction");
 
@@ -40,9 +40,14 @@ export async function GET(request: Request) {
 
     stage = "session creation";
     const session = await getUserSession();
-    session.user = { sub: claims.sub, battleTag };
+    session.user = {
+      sub: claims.sub,
+      battleTag,
+      accessToken: token.access_token,
+      expiresAt: token.expires_in ? Date.now() + token.expires_in * 1000 : undefined,
+    };
     await session.save();
-    return NextResponse.redirect(appOrigin());
+    return NextResponse.redirect(new URL(safeReturnTo(returnTo), appOrigin()));
   } catch {
     console.error(`Battle.net login failed during ${stage}.`);
     return NextResponse.redirect(`${appOrigin()}/?login=failed`);
