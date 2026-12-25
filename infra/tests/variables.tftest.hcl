@@ -56,11 +56,11 @@ run "accept_postgres_sku_override" {
   command = plan
 
   variables {
-    postgres_sku_name = "B_Standard_B2s"
+    postgres_sku_name = "GP_Standard_D2s_v3"
   }
 
   assert {
-    condition     = azurerm_postgresql_flexible_server.rosters.sku_name == "B_Standard_B2s"
+    condition     = azurerm_postgresql_flexible_server.rosters.sku_name == "GP_Standard_D2s_v3"
     error_message = "The configured PostgreSQL SKU must be used."
   }
 }
