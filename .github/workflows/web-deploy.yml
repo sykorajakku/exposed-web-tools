@@ -1,0 +1,96 @@
+name: Deploy web app
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy Next.js
+    runs-on: ubuntu-24.04
+    environment: ${{ format('{0}-terraform-apply', github.ref_name) }}
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: infra
+    env:
+      DEPLOY_ENV: ${{ github.ref_name }}
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+      ARM_CLIENT_ID: ${{ vars.ARM_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.ARM_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.ARM_SUBSCRIPTION_ID }}
+      TF_STATE_SUBSCRIPTION_ID: ${{ vars.TF_STATE_SUBSCRIPTION_ID }}
+      TF_STATE_RESOURCE_GROUP: ${{ vars.TF_STATE_RESOURCE_GROUP }}
+      TF_STATE_STORAGE_ACCOUNT: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
+      TF_STATE_CONTAINER: ${{ vars.TF_STATE_CONTAINER }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Check required environment variables
+        run: |
+          for name in ARM_CLIENT_ID ARM_TENANT_ID ARM_SUBSCRIPTION_ID TF_STATE_SUBSCRIPTION_ID TF_STATE_RESOURCE_GROUP TF_STATE_STORAGE_ACCOUNT TF_STATE_CONTAINER; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::$name must be set in the $DEPLOY_ENV-terraform-apply GitHub Environment."
+              exit 1
+            fi
+          done
+
+      - name: Initialize remote state
+        run: |
+          terraform init -input=false \
+            -backend-config="$DEPLOY_ENV/backend.hcl" \
+            -backend-config="resource_group_name=$TF_STATE_RESOURCE_GROUP" \
+            -backend-config="storage_account_name=$TF_STATE_STORAGE_ACCOUNT" \
+            -backend-config="container_name=$TF_STATE_CONTAINER" \
+            -backend-config="use_azuread_auth=true" \
+            -backend-config="use_oidc=true" \
+            -backend-config="tenant_id=$ARM_TENANT_ID" \
+            -backend-config="subscription_id=$TF_STATE_SUBSCRIPTION_ID"
+
+      - name: Read web app details
+        id: web-app
+        run: |
+          name=$(terraform output -raw web_app_name)
+          resource_group=$(terraform output -raw resource_group_name)
+          url=$(terraform output -raw web_app_url)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "resource_group=$resource_group" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Download application package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: nextjs-package
+          path: ${{ runner.temp }}/nextjs-package
+
+      - name: Sign in to Azure
+        uses: azure/login@814a0cba87cc67bdd2c5cb469183f1dbdad0e045 # v2
+        with:
+          client-id: ${{ env.ARM_CLIENT_ID }}
+          tenant-id: ${{ env.ARM_TENANT_ID }}
+          subscription-id: ${{ env.ARM_SUBSCRIPTION_ID }}
+
+      - name: Deploy Next.js
+        env:
+          WEB_APP_NAME: ${{ steps.web-app.outputs.name }}
+          RESOURCE_GROUP: ${{ steps.web-app.outputs.resource_group }}
+        run: |
+          az webapp deploy --resource-group "$RESOURCE_GROUP" --name "$WEB_APP_NAME" \
+            --src-path "$RUNNER_TEMP/nextjs-package/nextjs.zip" --type zip
+
+      - name: Check deployed application
+        env:
+          WEB_APP_URL: ${{ steps.web-app.outputs.url }}
+        run: curl --fail --silent --show-error --location --retry 10 --retry-delay 10 --retry-all-errors --max-time 15 "$WEB_APP_URL"
